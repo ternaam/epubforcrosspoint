@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EPUB Converter voor Crosspoint</title>
+  <meta name="description" content="Optimaliseer EPUB-bestanden voor de Xteink e-reader met Crosspoint-firmware" />
+  <meta name="theme-color" content="#1a0e04" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Georgia, 'Times New Roman', 'Palatino Linotype', serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background-color: #0c0700;
+      background-image: repeating-conic-gradient(#1c1000 0% 25%, #0c0700 0% 50%);
+      background-size: 4px 4px;
+      color: #e8d5a0;
+    }
+
+    .card {
+      background-color: #160d02;
+      background-image: repeating-conic-gradient(#1e1204 0% 25%, #160d02 0% 50%);
+      background-size: 2px 2px;
+      max-width: 540px;
+      width: 100%;
+      padding: 40px 36px;
+      position: relative;
+      border: 1px solid #6b4c11;
+      box-shadow:
+        0 0 0 3px #0c0700,
+        0 0 0 4px #c8a84b,
+        0 0 0 7px #0c0700,
+        0 0 0 8px #6b4c11,
+        0 0 40px rgba(200,168,75,0.12),
+        inset 0 0 60px rgba(0,0,0,0.6);
+    }
+
+    .card::before, .card::after {
+      content: '✦';
+      position: absolute;
+      color: #c8a84b;
+      font-size: 1.1rem;
+      line-height: 1;
+    }
+    .card::before { top: 10px; left: 14px; }
+    .card::after  { bottom: 10px; right: 14px; }
+
+    /* ── Lang dropdown ── */
+    .lang-dropdown {
+      position: absolute;
+      top: 10px;
+      right: 36px;
+      z-index: 100;
+    }
+    #lang-toggle {
+      background-color: #1e1204;
+      background-image: repeating-conic-gradient(#2a1800 0% 25%, #1e1204 0% 50%);
+      background-size: 2px 2px;
+      border: 1px solid #6b4c11;
+      color: #c8a84b;
+      font-size: 0.85rem;
+      font-family: Georgia, serif;
+      padding: 3px 8px;
+      cursor: pointer;
+      width: auto;
+      letter-spacing: 0.04em;
+      text-transform: none;
+      font-weight: normal;
+      line-height: 1.5;
+      box-shadow: 0 0 0 1px #0c0700, 0 0 0 2px #3d2800;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      white-space: nowrap;
+    }
+    #lang-toggle:hover, #lang-toggle[aria-expanded="true"] {
+      border-color: #c8a84b;
+      box-shadow: 0 0 0 1px #0c0700, 0 0 0 2px #c8a84b;
+    }
+    .lang-menu {
+      position: absolute;
+      top: calc(100% + 3px);
+      right: 0;
+      list-style: none;
+      background-color: #1a0f03;
+      background-image: repeating-conic-gradient(#241504 0% 25%, #1a0f03 0% 50%);
+      background-size: 2px 2px;
+      border: 1px solid #6b4c11;
+      box-shadow: 0 0 0 1px #0c0700, 0 0 0 2px #3d2800, 0 6px 20px rgba(0,0,0,0.7);
+      min-width: 100%;
+      white-space: nowrap;
+    }
+    .lang-menu[hidden] { display: none; }
+    .lang-menu li {
+      padding: 6px 14px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-family: Georgia, serif;
+      color: #c8a84b;
+      letter-spacing: 0.04em;
+      border-bottom: 1px solid #2a1800;
+      transition: background-color 0.1s;
+    }
+    .lang-menu li:last-child { border-bottom: none; }
+    .lang-menu li:hover { background-color: #2a1800; }
+    .lang-menu li[aria-selected="true"] {
+      color: #f0e0a0;
+      background-color: #3a2200;
+    }
+
+    /* ── Divider rule ── */
+    .rule {
+      text-align: center;
+      color: #6b4c11;
+      font-size: 0.75rem;
+      letter-spacing: 0.3em;
+      margin: 20px 0;
+      user-select: none;
+    }
+    .rule::before { content: '— ✦ '; }
+    .rule::after  { content: ' ✦ —'; }
+
+    h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #c8a84b;
+      text-align: center;
+      letter-spacing: 0.05em;
+      margin-bottom: 4px;
+      text-shadow: 0 0 12px rgba(200,168,75,0.35);
+    }
+
+    .subtitle {
+      color: #9e8560;
+      font-size: 0.82rem;
+      text-align: center;
+      line-height: 1.6;
+      font-style: italic;
+    }
+
+    .offline-badge {
+      display: inline-block;
+      font-size: 0.6rem;
+      font-style: normal;
+      font-family: 'Courier New', monospace;
+      background-color: #0c0700;
+      background-image: repeating-conic-gradient(#1c1000 0% 25%, #0c0700 0% 50%);
+      background-size: 3px 3px;
+      color: #c8a84b;
+      border: 1px solid #6b4c11;
+      padding: 2px 6px;
+      letter-spacing: 0.15em;
+      vertical-align: middle;
+      margin-left: 6px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #c8a84b;
+      margin-bottom: 7px;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+    }
+
+    .field { margin-bottom: 20px; }
+
+    /* ── Drop zone ── */
+    .drop-zone {
+      position: relative;
+      padding: 30px 20px;
+      text-align: center;
+      cursor: pointer;
+      background-color: #110900;
+      background-image: repeating-conic-gradient(#1e1204 0% 25%, #110900 0% 50%);
+      background-size: 2px 2px;
+      transition: box-shadow 0.15s;
+      box-shadow:
+        0 0 0 1px #3d2800,
+        0 0 0 2px #0c0700,
+        0 0 0 3px #6b4c11,
+        inset 0 0 20px rgba(0,0,0,0.5);
+    }
+    .drop-zone::before {
+      content: '';
+      position: absolute;
+      inset: 6px;
+      border: 1px dashed #3d2800;
+      pointer-events: none;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      box-shadow:
+        0 0 0 1px #6b4c11,
+        0 0 0 2px #0c0700,
+        0 0 0 3px #c8a84b,
+        0 0 20px rgba(200,168,75,0.15),
+        inset 0 0 20px rgba(0,0,0,0.5);
+    }
+    .drop-zone.has-file {
+      box-shadow:
+        0 0 0 1px #2d5a1b,
+        0 0 0 2px #0c0700,
+        0 0 0 3px #4a8c2a,
+        inset 0 0 20px rgba(0,0,0,0.5);
+    }
+    .drop-zone.has-file::before { border-color: #2d5a1b; }
+
+    .drop-zone .icon {
+      font-size: 2.2rem;
+      margin-bottom: 8px;
+      display: block;
+      filter: grayscale(0.3) sepia(0.5);
+    }
+    .drop-zone .hint { font-size: 0.82rem; color: #7a6040; font-style: italic; }
+    .drop-zone .filename {
+      font-size: 0.85rem;
+      color: #6dbf47;
+      font-family: 'Courier New', monospace;
+      margin-top: 6px;
+      word-break: break-all;
+    }
+    #file-input { display: none; }
+
+    /* ── Select ── */
+    select {
+      width: 100%;
+      padding: 9px 32px 9px 12px;
+      border: 1px solid #6b4c11;
+      background-color: #110900;
+      background-image:
+        repeating-conic-gradient(#1e1204 0% 25%, #110900 0% 50%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M0 0l6 8 6-8z' fill='%23c8a84b'/%3E%3C/svg%3E");
+      background-repeat: repeat, no-repeat;
+      background-size: 2px 2px, 10px 7px;
+      background-position: 0 0, right 12px center;
+      color: #e8d5a0;
+      font-family: Georgia, serif;
+      font-size: 0.9rem;
+      outline: none;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      box-shadow: 0 0 0 2px #0c0700, 0 0 0 3px #3d2800;
+    }
+    select:focus {
+      border-color: #c8a84b;
+      box-shadow: 0 0 0 2px #0c0700, 0 0 0 3px #c8a84b, 0 0 12px rgba(200,168,75,0.2);
+    }
+
+    /* ── Slider ── */
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      background-color: #110900;
+      background-image: repeating-conic-gradient(#1e1204 0% 25%, #110900 0% 50%);
+      background-size: 2px 2px;
+      border: 1px solid #6b4c11;
+      box-shadow: 0 0 0 2px #0c0700, 0 0 0 3px #3d2800;
+      cursor: pointer;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      background-color: #c8a84b;
+      background-image: repeating-conic-gradient(#e8c870 0% 25%, #c8a84b 0% 50%);
+      background-size: 4px 4px;
+      border: 1px solid #8b6820;
+      box-shadow: 0 0 0 1px #0c0700, 0 0 0 2px #6b4c11;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      background-color: #c8a84b;
+      border: 1px solid #8b6820;
+      border-radius: 0;
+      cursor: pointer;
+    }
+    input[type="range"]:focus::-webkit-slider-thumb {
+      box-shadow: 0 0 0 1px #0c0700, 0 0 0 2px #c8a84b, 0 0 8px rgba(200,168,75,0.4);
+    }
+    .slider-value {
+      font-family: 'Courier New', monospace;
+      font-size: 1.15rem;
+      color: #c8a84b;
+      min-width: 1.2em;
+      text-align: center;
+      text-shadow: 0 0 8px rgba(200,168,75,0.4);
+    }
+    .slider-desc {
+      font-size: 0.72rem;
+      color: #7a6040;
+      font-style: italic;
+      margin-top: 5px;
+    }
+
+    /* ── Info box ── */
+    .info-box {
+      background-color: #0e0800;
+      background-image: repeating-conic-gradient(#170f03 0% 25%, #0e0800 0% 50%);
+      background-size: 2px 2px;
+      border-left: 3px solid #6b4c11;
+      padding: 11px 14px;
+      font-size: 0.8rem;
+      color: #9e8560;
+      line-height: 1.65;
+      margin-bottom: 22px;
+      font-style: italic;
+      box-shadow: inset 0 0 12px rgba(0,0,0,0.4);
+    }
+    .info-box strong { color: #c8a84b; font-style: normal; letter-spacing: 0.04em; }
+
+    /* ── Button ── */
+    button {
+      width: 100%;
+      padding: 12px;
+      background-color: #2a1800;
+      background-image: repeating-conic-gradient(#3a2200 0% 25%, #2a1800 0% 50%);
+      background-size: 3px 3px;
+      color: #c8a84b;
+      border: 1px solid #c8a84b;
+      font-family: Georgia, serif;
+      font-size: 0.95rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: box-shadow 0.15s, color 0.15s;
+      box-shadow: 0 0 0 2px #0c0700, 0 0 0 3px #6b4c11;
+    }
+    button:hover:not(:disabled) {
+      color: #f0e0a0;
+      box-shadow: 0 0 0 2px #0c0700, 0 0 0 3px #c8a84b, 0 0 18px rgba(200,168,75,0.25);
+    }
+    button:active:not(:disabled) {
+      background-image: repeating-conic-gradient(#2a1800 0% 25%, #3a2200 0% 50%);
+    }
+    button:disabled {
+      color: #4a3a1a;
+      border-color: #3d2800;
+      box-shadow: 0 0 0 2px #0c0700, 0 0 0 3px #2a1800;
+      cursor: not-allowed;
+    }
+
+    /* ── Progress ── */
+    .progress-wrap { display: none; margin-top: 16px; }
+    .progress-bar-bg {
+      height: 10px;
+      background-color: #0c0700;
+      background-image: repeating-conic-gradient(#160d02 0% 25%, #0c0700 0% 50%);
+      background-size: 3px 3px;
+      border: 1px solid #3d2800;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 50%;
+      background-color: #8b6820;
+      background-image: repeating-conic-gradient(#c8a84b 0% 25%, #8b6820 0% 50%);
+      background-size: 4px 4px;
+      animation: shimmer 1.6s infinite linear;
+    }
+    @keyframes shimmer {
+      0%   { transform: translateX(-120%); }
+      100% { transform: translateX(260%); }
+    }
+    .progress-label {
+      text-align: center;
+      font-size: 0.78rem;
+      font-style: italic;
+      color: #7a6040;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Error ── */
+    .error-box {
+      display: none;
+      background-color: #1a0300;
+      background-image: repeating-conic-gradient(#240500 0% 25%, #1a0300 0% 50%);
+      background-size: 2px 2px;
+      border-left: 3px solid #8b2500;
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      color: #cc6644;
+      margin-top: 14px;
+      font-family: 'Courier New', monospace;
+    }
+  </style>
+  <script type="module" crossorigin src="/assets/index-D2AHGA97.js"></script>
+<link rel="manifest" href="/manifest.webmanifest"><script id="vite-plugin-pwa:register-sw" src="/registerSW.js"></script></head>
+<body>
+  <div class="card">
+    <div class="lang-dropdown">
+      <button id="lang-toggle" aria-haspopup="listbox" aria-expanded="false">🇬🇧 EN ▾</button>
+      <ul id="lang-menu" class="lang-menu" role="listbox" hidden>
+        <li role="option" data-lang="nl">🇳🇱 Nederlands</li>
+        <li role="option" data-lang="en">🇬🇧 English</li>
+        <li role="option" data-lang="de">🇩🇪 Deutsch</li>
+        <li role="option" data-lang="fr">🇫🇷 Français</li>
+        <li role="option" data-lang="es">🇪🇸 Español</li>
+      </ul>
+    </div>
+
+    <h1>❧ EPUB Converter <span class="offline-badge">OFFLINE</span></h1>
+    <div class="rule" id="rule-sub">voor Crosspoint</div>
+    <p class="subtitle" id="subtitle">Optimaliseert uw EPUB voor de Xteink e-reader met Crosspoint-firmware.<br>Afbeeldingen omgezet naar JPEG · Soft-afbreektekens ingevoegd · Niets geüpload.</p>
+
+    <div class="rule"> </div>
+
+    <div class="field">
+      <label id="label-file">✦ &nbsp;EPUB-bestand</label>
+      <div class="drop-zone" id="drop-zone">
+        <span class="icon">📚</span>
+        <span class="hint" id="hint">Klik of sleep een .epub-bestand hierheen</span>
+        <div class="filename" id="filename-display" style="display:none"></div>
+      </div>
+      <input type="file" id="file-input" accept=".epub" />
+    </div>
+
+    <div class="field">
+      <label id="label-lang">✦ &nbsp;Taal voor afbreektekens</label>
+      <select id="language">
+        <option value="nl">Nederlands</option>
+        <option value="en">English</option>
+        <option value="de">Deutsch</option>
+        <option value="fr">Français</option>
+        <option value="es">Español</option>
+        <option value="it">Italiano</option>
+        <option value="pt">Português</option>
+        <option value="da">Dansk</option>
+        <option value="sv">Svenska</option>
+        <option value="pl">Polski</option>
+        <option value="cs">Čeština</option>
+        <option value="hu">Magyar</option>
+        <option value="ru">Русский</option>
+        <option value="uk">Українська</option>
+        <option value="ca">Català</option>
+        <option value="sk">Slovenčina</option>
+        <option value="sl">Slovenščina</option>
+        <option value="lv">Latviešu</option>
+        <option value="lt">Lietuvių</option>
+        <option value="fi">Suomi</option>
+        <option disabled>──────────────</option>
+        <option value="none" id="opt-none">Geen afbreektekens</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label id="label-minlen">✦ &nbsp;Minimale afbreeklengte</label>
+      <div class="slider-wrap">
+        <input type="range" id="min-len" min="1" max="7" value="3" />
+        <span class="slider-value" id="min-len-value">3</span>
+      </div>
+      <div class="slider-desc" id="minlen-desc">min. 3 karakters per zijde</div>
+    </div>
+
+    <div class="info-box">
+      <strong id="info-title">Wat doet de converter?</strong><br>
+      <span id="info-body">Afbeeldingen worden verkleind (max. 1024×1448 px) en bewaard als baseline JPEG.
+      Ontbreken er soft-afbreektekens, dan worden die in de gekozen taal ingevoegd,
+      zodat de Crosspoint-reader woorden correct afbreekt. Alles geschiedt in de browser.</span>
+    </div>
+
+    <button type="button" id="submit-btn" disabled>Converteer EPUB</button>
+
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-bar-bg"><div class="progress-bar"></div></div>
+      <div class="progress-label" id="progress-label">Bezig met converteren…</div>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+  </div>
+
+</body>
+</html>
